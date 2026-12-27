@@ -19,6 +19,7 @@ pub fn help() {
     println!(
         "
 fmb selects by extension. A filename alone builds and runs a trusted program.
+  --fast        Reuse checked single-file builds (Python, Rust, Java, C++)
   --time        Live build and execution timer for a noninteractive program
   --check       Analyze without starting the program
   --tokens      Show learning tokens
@@ -97,6 +98,7 @@ pub fn dispatch(command: &str, options: &Options) -> Result<u8, ()> {
     let mut driver = Command::new("python3");
     driver.args([
         "-I",
+        "-S",
         "-B",
         "-c",
         include_str!("runner.py"),

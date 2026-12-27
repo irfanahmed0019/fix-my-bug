@@ -1,0 +1,98 @@
+name: build-and-test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: build, test and smoke test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install C, Java and Python toolchains
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential binutils python3 default-jdk-headless
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Show toolchains
+        run: |
+          rustc --version
+          cargo --version
+          gcc --version | head -1
+          g++ --version | head -1
+          python3 --version
+          java -version
+          javac -version
+
+      - name: Build
+        run: cargo build --release --offline --locked
+
+      - name: Test
+        run: cargo test --release --offline --locked
+
+      - name: Doctor
+        run: ./target/release/Fmbc --doctor
+
+      - name: Run one demo per launcher
+        run: |
+          set -eu
+          for pair in "Fmbc:examples/demo.c" "Fmbp:examples/demo.py" \
+                      "Fmbr:examples/demo.rs" "Fmbj:examples/Demo.java" \
+                      "Fmbcpp:examples/demo.cpp"; do
+            bin="${pair%%:*}"
+            src="${pair##*:}"
+            echo "== ${bin} ${src}"
+            out="$(./target/release/${bin} "${src}")"
+            echo "${out}"
+            case "${out}" in
+              *"6! = 720"*) ;;
+              *) echo "expected 6! = 720 from ${bin} ${src}" >&2; exit 1 ;;
+            esac
+          done
+
+      - name: Check a deliberate error is reported, not crashed
+        run: |
+          set -eu
+          if ./target/release/Fmbc --check examples/typo.c; then
+            echo "typo.c should not pass --check" >&2
+            exit 1
+          fi
+
+      - name: Verify the lab pack
+        run: |
+          export PATH="$PWD/target/release:$PATH"
+          python3 lab/test.py --verify-pack | tee /tmp/lab.log
+          grep -q "30/30 checks passed" /tmp/lab.log
+
+  benchmark:
+    name: GCC vs FMB
+    runs-on: ubuntu-24.04
+    needs: build-and-test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchains
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential binutils python3
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build
+        run: cargo build --release --offline --locked
+
+      - name: Race GCC against FMB
+        run: |
+          export PATH="$PWD/target/release:$PATH"
+          python3 fmb_race.py examples/demo.c -n 10

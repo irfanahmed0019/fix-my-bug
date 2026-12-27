@@ -1,0 +1,8 @@
+Units: 140
+Gross: 19720
+Discount: 1358
+Offers: 18
+Tax: 902
+Shipping: 720
+Revenue: 19984
+Largest bill: 1134

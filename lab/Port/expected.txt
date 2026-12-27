@@ -1,0 +1,8 @@
+Arrivals: 570
+Shipped: 468
+Closing queue: 137
+Peak queue: 137
+Busy days: 22
+Closed days: 4
+Unused slots: 0
+Container days: 2186

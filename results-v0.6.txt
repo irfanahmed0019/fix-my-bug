@@ -1,0 +1,9 @@
+milliseconds            FMB-safe    GCC-O0    GCC-O2
+demo build            21.292    44.190    49.222
+demo run               1.449     1.393     1.404
+fixed build           21.292    44.835    50.322
+fixed run              1.348     1.290     1.434
+speed build           20.507    46.184    54.867
+speed run              8.932     7.266     6.274
+safe build            19.866    48.012    50.583
+safe run               1.303     1.277     1.345

@@ -1,0 +1,9 @@
+Total: 1525
+Average: 50
+Passed: 20
+Failed: 10
+Highest: 95
+Lowest: 7
+Distinctions: 9
+Above average: 15
+Longest streak: 4

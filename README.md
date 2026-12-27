@@ -284,10 +284,10 @@ Run on x86-64 Ubuntu 22.04 with Rust 1.101.0, GCC 11.4.0, Python 3.10.12 and Ope
 - `cargo test --release` passes all 28 tests across 6 test targets.
 - All five launchers print the same factorials for their demos, including the Rust adapter.
 - `python3 lab/test.py --verify-pack` reports 30/30 checks passed.
-- A separate independent verification of the *bundled binary* on Debian 13 x86-64 reported 50/50 checks on available toolchains: C, Python, Java and C++ demos; 24 lab checks; seven GCC differential cases; diagnostics and runtime guards; token listing, assembly export and overwrite protection. Rust/Cargo were unavailable on that host, so its Rust adapter and source-build suite were not independently tested there. The Ubuntu source build above covered the full five-language matrix.
+- The GitHub Actions workflow `build-and-test` (run [52157730038](https://github.com/irfanahmed0019/fix-my-bug/actions/runs/52157730038)) passed on Ubuntu 24.04: build, all tests, one demo per launcher, the deliberate-error check, the 30/30 lab pack, and the GCC-vs-FMB race with matching outputs and exit codes.
 - `fmb_race.py` confirms identical stdout and exit codes for GCC and FMB, and reports the numbers above.
 
-The Ubuntu source build did not use the bundled Debian 13 binaries because its glibc is older; the separate Debian 13 run tested those binaries. The reported local tests are not a claim that a GitHub Actions run has already passed.
+The Ubuntu source build did not use the bundled Debian 13 binaries because its glibc is older, and CI does not exercise those prebuilt binaries either: it builds from source on Ubuntu 24.04.
 
 ## Windows Studio preview
 
@@ -299,7 +299,7 @@ On Windows, install Python 3.10+ and Debian 13 WSL, extract the archive, and dou
 
 ```
 src/            lexer, parser, compiler, diagnostics, safety, memory, logic, language adapters
-launchers/      the eleven binaries: five languages, upper- and lower-case entry points, plus fmb
+launchers/      the ten launcher entry points: five languages, upper- and lower-case (fmb itself is built from src/main.rs)
 tests/          cargo integration suites (cli, diagnostics, languages, logic, ownership, safe)
 examples/       demo and teaching programs for each language, including deliberate errors
 lab/            planted-bug exercises, grader and timer

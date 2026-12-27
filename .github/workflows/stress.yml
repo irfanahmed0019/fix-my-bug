@@ -1,0 +1,44 @@
+name: five-language-stress
+on:
+  push:
+    paths:
+      - 'benchmarks/**'
+      - '.github/workflows/stress.yml'
+  pull_request:
+    paths:
+      - 'benchmarks/**'
+      - '.github/workflows/stress.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stress:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native toolchains
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential binutils python3 default-jdk-headless
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build FMB
+        run: cargo build --release --offline --locked
+      - name: Run all five language pairs
+        run: |
+          set -o pipefail
+          python3 benchmarks/fmb_matrix.py --engine target/release/fmb --repeat 5 --out matrix-results | tee matrix-output.txt
+          python3 - <<'PY'
+          import json
+          rows = json.load(open('matrix-results/summary.json'))
+          assert len(rows) == 10 and all(row['status'] == 'pass' for row in rows), rows
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fmb-five-language-stress
+          path: |
+            matrix-output.txt
+            matrix-results/

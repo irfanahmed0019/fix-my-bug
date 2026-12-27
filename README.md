@@ -141,6 +141,28 @@ Medians over 10 trials, on x86-64 Ubuntu 22.04 with GCC 11.4.0 and Rust 1.101.0.
 
 What the numbers mean: the time is dominated by process startup and the compiler driver, not by the factorial loop. GCC's driver does more work before `main` runs, and FMB's C path goes straight to assembly, so FMB finishes the whole build-and-run cycle sooner. Once both programs are running, execution time is the same within noise. The 5% close-call rule in the script is a display heuristic, not a statistical test.
 
+## Five-language stress matrix
+
+The FMB toolkit supports five language workflows, not just C. This reproducible stress suite compares each launcher with its actual underlying toolchain (GCC, CPython, rustc, javac + JAR packaging, and G++). The same 2.7-million-iteration bounded integer workload is used for every language and both sides must produce the expected output `489188` with exit code zero. Five measured pairs after a warmup, alternating order; all entries are wall-time medians including process startup.
+
+Independent Debian 13 x86-64 run (milliseconds):
+
+| Pair | FMB build | Direct build | FMB runtime | Direct runtime |
+|---|---:|---:|---:|---:|
+| C / GCC -O0 | 155.51 | 372.88 | 81.60 | 69.84 |
+| Python / CPython | 232.67 | 87.09 | 759.88 | 842.03 |
+| Rust / rustc | — | — | — | — |
+| Java / javac + JAR | 3206.61 | 1723.66 | 318.40 | 215.72 |
+| C++ / G++17 | 293.04 | 105.95 | 27.41 | 24.56 |
+
+All four installed languages passed baseline and stress (8/8 available rows); rustc was unavailable on that machine. FMB's native C build was faster on this workload, but the other adapters primarily add diagnostic and orchestration functionality, not faster compilation. Compare like-for-like outputs and artifacts, not universal speed claims.
+
+```bash
+python3 benchmarks/fmb_matrix.py --engine target/release/fmb --repeat 5 --out matrix-results
+```
+
+[Method, full results and raw measurements](benchmarks/STRESS.md) · [Five-language stress CI](https://github.com/irfanahmed0019/fix-my-bug/actions/workflows/stress.yml) (all ten rows must pass; outputs supplied as a workflow artifact).
+
 ## Build from source
 
 Needs Rust and Cargo (1.75 or newer; the code is edition 2021 and uses no external crates), `build-essential`/`binutils` for `as` and `ld`, Python 3.10+ for the Python adapter and the lab, and a JDK for the Java adapter.

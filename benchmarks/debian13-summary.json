@@ -1,0 +1,156 @@
+[
+  {
+    "workload": "baseline",
+    "language": "C",
+    "direct": "gcc",
+    "iterations": 3000,
+    "expected": "425955",
+    "fmb_ms": [
+      43.026965,
+      3.9614,
+      46.988364999999995
+    ],
+    "direct_ms": [
+      149.681314,
+      2.020242,
+      151.470203
+    ],
+    "status": "pass"
+  },
+  {
+    "workload": "baseline",
+    "language": "Python",
+    "direct": "CPython",
+    "iterations": 3000,
+    "expected": "425955",
+    "fmb_ms": [
+      164.272473,
+      35.829539,
+      200.102012
+    ],
+    "direct_ms": [
+      80.294468,
+      51.467228,
+      140.188461
+    ],
+    "status": "pass"
+  },
+  {
+    "workload": "baseline",
+    "language": "Rust",
+    "status": "unavailable"
+  },
+  {
+    "workload": "baseline",
+    "language": "Java",
+    "direct": "javac+JAR",
+    "iterations": 3000,
+    "expected": "425955",
+    "fmb_ms": [
+      2515.157898,
+      156.586217,
+      2678.1420399999997
+    ],
+    "direct_ms": [
+      1992.733438,
+      144.156336,
+      2082.399323
+    ],
+    "status": "pass"
+  },
+  {
+    "workload": "baseline",
+    "language": "C++",
+    "direct": "g++",
+    "iterations": 3000,
+    "expected": "425955",
+    "fmb_ms": [
+      834.622355,
+      12.981786,
+      840.82159
+    ],
+    "direct_ms": [
+      407.862627,
+      4.209975,
+      412.07260199999996
+    ],
+    "status": "pass"
+  },
+  {
+    "workload": "stress",
+    "language": "C",
+    "direct": "gcc",
+    "iterations": 2700000,
+    "expected": "489188",
+    "fmb_ms": [
+      155.514538,
+      81.597282,
+      268.10781299999996
+    ],
+    "direct_ms": [
+      372.881716,
+      69.843577,
+      430.665439
+    ],
+    "status": "pass"
+  },
+  {
+    "workload": "stress",
+    "language": "Python",
+    "direct": "CPython",
+    "iterations": 2700000,
+    "expected": "489188",
+    "fmb_ms": [
+      232.666014,
+      759.882757,
+      992.548771
+    ],
+    "direct_ms": [
+      87.093225,
+      842.025302,
+      923.589123
+    ],
+    "status": "pass"
+  },
+  {
+    "workload": "stress",
+    "language": "Rust",
+    "status": "unavailable"
+  },
+  {
+    "workload": "stress",
+    "language": "Java",
+    "direct": "javac+JAR",
+    "iterations": 2700000,
+    "expected": "489188",
+    "fmb_ms": [
+      3206.608928,
+      318.400178,
+      3525.009106
+    ],
+    "direct_ms": [
+      1723.660097,
+      215.723735,
+      1991.652846
+    ],
+    "status": "pass"
+  },
+  {
+    "workload": "stress",
+    "language": "C++",
+    "direct": "g++",
+    "iterations": 2700000,
+    "expected": "489188",
+    "fmb_ms": [
+      293.035411,
+      27.408365,
+      320.456433
+    ],
+    "direct_ms": [
+      105.953361,
+      24.558449,
+      129.998444
+    ],
+    "status": "pass"
+  }
+]

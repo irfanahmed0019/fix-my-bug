@@ -38,3 +38,29 @@ All four available languages matched the expected answer for both workloads (8/8
 The native C driver shortened the overall build/run cycle for this workload while GCC ran the generated program faster. FMB's adapters add overhead for diagnostics and orchestration rather than replacing the other compilers. CPU and shared compute load can affect these short timings.
 
 Raw data: [CSV](debian13-raw.csv), [summary JSON](debian13-summary.json), and [terminal log](debian13-output.txt).
+
+## Complete five-language GitHub CI run
+
+[Run 52159757184](https://github.com/irfanahmed0019/fix-my-bug/actions/runs/52159757184) completed successfully on commit `544667aadfba295c8ff1d65d8772f55bb4e5f102`. Ubuntu 24.04.5 x86-64, GCC/G++ 13.3.0, Python 3.12.3, rustc 1.101.0, OpenJDK 17.0.21.1. Fresh source build with all five toolchains; **10/10 rows passed**. The independently calculated baseline and stress outputs were 425955 and 489188 respectively.
+
+### Baseline (3,000 iterations, median ms)
+
+| Pair | FMB build | Direct build | FMB run | Direct run | FMB total | Direct total |
+|---|---:|---:|---:|---:|---:|---:|
+| C | 10.76 | 24.29 | 0.54 | 0.57 | 11.31 | 24.86 |
+| Python | 34.47 | 17.49 | 11.65 | 11.46 | 46.14 | 28.95 |
+| Rust | 81.74 | 43.22 | 0.89 | 0.85 | 82.64 | 44.08 |
+| Java | 349.34 | 310.22 | 33.23 | 34.25 | 382.24 | 336.98 |
+| C++ | 70.88 | 33.04 | 0.60 | 0.56 | 71.52 | 33.65 |
+
+### Stress (2,700,000 iterations, median ms)
+
+| Pair | FMB build | Direct build | FMB run | Direct run | FMB total | Direct total |
+|---|---:|---:|---:|---:|---:|---:|
+| C | 10.99 | 23.88 | 9.31 | 9.60 | 20.27 | 33.64 |
+| Python | 34.64 | 17.19 | 222.76 | 218.89 | 257.29 | 236.08 |
+| Rust | 82.25 | 43.21 | 11.87 | 11.59 | 94.22 | 54.88 |
+| Java | 350.05 | 299.84 | 44.14 | 46.36 | 394.36 | 343.52 |
+| C++ | 71.81 | 32.29 | 9.58 | 9.49 | 81.38 | 41.78 |
+
+[Relevant CI log excerpt](ci-ubuntu24-output.txt). The complete raw CSV and JSON are available as artifacts on the workflow run page. The CI totals reflect the median of paired total timings, not the sum of two independent medians.

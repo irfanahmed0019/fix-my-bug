@@ -1,0 +1,17 @@
+Host Ubuntu 24.04.5 LTS x86_64
+GCC: gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0 
+G++: g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0 
+Python: 3.12.3 
+Rust: rustc 1.101.0 (4fe83d837 2026-12-22) 
+Java: openjdk version "17.0.21.1" 2026-11-17
+baseline C       PASS   425955 | FMB    10.76/    0.54/   11.31 | Direct    24.29/    0.57/   24.86
+baseline Python  PASS   425955 | FMB    34.47/   11.65/   46.14 | Direct    17.49/   11.46/   28.95
+baseline Rust    PASS   425955 | FMB    81.74/    0.89/   82.64 | Direct    43.22/    0.85/   44.08
+baseline Java    PASS   425955 | FMB   349.34/   33.23/  382.24 | Direct   310.22/   34.25/  336.98
+baseline C++     PASS   425955 | FMB    70.88/    0.60/   71.52 | Direct    33.04/    0.56/   33.65
+stress   C       PASS   489188 | FMB    10.99/    9.31/   20.27 | Direct    23.88/    9.60/   33.64
+stress   Python  PASS   489188 | FMB    34.64/  222.76/  257.29 | Direct    17.19/  218.89/  236.08
+stress   Rust    PASS   489188 | FMB    82.25/   11.87/   94.22 | Direct    43.21/   11.59/   54.88
+stress   Java    PASS   489188 | FMB   350.05/   44.14/  394.36 | Direct   299.84/   46.36/  343.52
+stress   C++     PASS   489188 | FMB    71.81/    9.58/   81.38 | Direct    32.29/    9.49/   41.78
+PASSED 10 of 10 matrix rows; unavailable rows are NOT passes.

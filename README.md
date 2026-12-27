@@ -143,25 +143,21 @@ What the numbers mean: the time is dominated by process startup and the compiler
 
 ## Five-language stress matrix
 
-The FMB toolkit supports five language workflows, not just C. This reproducible stress suite compares each launcher with its actual underlying toolchain (GCC, CPython, rustc, javac + JAR packaging, and G++). The same 2.7-million-iteration bounded integer workload is used for every language and both sides must produce the expected output `489188` with exit code zero. Five measured pairs after a warmup, alternating order; all entries are wall-time medians including process startup.
+In [GitHub Actions run 52159757184](https://github.com/irfanahmed0019/fix-my-bug/actions/runs/52159757184), **all 10 baseline and stress rows passed**, including Rust. All languages performed the same bounded 2.7-million-iteration integer workload and returned the independently calculated expected answer `489188`. Five measured pairs after a warm-up, alternating tool order, median milliseconds below. Host: Ubuntu 24.04 x86-64, GCC/G++ 13.3, Python 3.12.3, rustc 1.101, OpenJDK 17.
 
-Independent Debian 13 x86-64 run (milliseconds):
+| Pair | FMB build | Direct build | FMB run | Direct run | FMB total | Direct total |
+|---|---:|---:|---:|---:|---:|---:|
+| C | 10.99 | 23.88 | 9.31 | 9.60 | 20.27 | 33.64 |
+| Python | 34.64 | 17.19 | 222.76 | 218.89 | 257.29 | 236.08 |
+| Rust | 82.25 | 43.21 | 11.87 | 11.59 | 94.22 | 54.88 |
+| Java | 350.05 | 299.84 | 44.14 | 46.36 | 394.36 | 343.52 |
+| C++ | 71.81 | 32.29 | 9.58 | 9.49 | 81.38 | 41.78 |
 
-| Pair | FMB build | Direct build | FMB runtime | Direct runtime |
-|---|---:|---:|---:|---:|
-| C / GCC -O0 | 155.51 | 372.88 | 81.60 | 69.84 |
-| Python / CPython | 232.67 | 87.09 | 759.88 | 842.03 |
-| Rust / rustc | — | — | — | — |
-| Java / javac + JAR | 3206.61 | 1723.66 | 318.40 | 215.72 |
-| C++ / G++17 | 293.04 | 105.95 | 27.41 | 24.56 |
-
-All four installed languages passed baseline and stress (8/8 available rows); rustc was unavailable on that machine. FMB's native C build was faster on this workload, but the other adapters primarily add diagnostic and orchestration functionality, not faster compilation. Compare like-for-like outputs and artifacts, not universal speed claims.
+The direct baselines are GCC -O0 for C, CPython bytecode, rustc edition 2021, javac + runnable JAR, and G++17. Native FMB C was faster to build on this workload; the four adapters invoke existing language toolchains and generally add wrapper overhead. This is a specific workload comparison, not a general speed ranking. See the [method, raw measurements and independent Debian run](benchmarks/STRESS.md).
 
 ```bash
 python3 benchmarks/fmb_matrix.py --engine target/release/fmb --repeat 5 --out matrix-results
 ```
-
-[Method, full results and raw measurements](benchmarks/STRESS.md) · [Five-language stress CI](https://github.com/irfanahmed0019/fix-my-bug/actions/workflows/stress.yml) (all ten rows must pass; outputs supplied as a workflow artifact).
 
 ## Build from source
 

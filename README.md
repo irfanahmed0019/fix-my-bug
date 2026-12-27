@@ -8,9 +8,9 @@ FMB began as a small C compiler to help beginners answer three questions: **What
 
 [Quick start](#quick-start) · [See a real diagnostic](#what-an-error-looks-like) · [Architecture](#how-the-native-c-path-works) · [Benchmark](#benchmark) · [Windows Studio preview](#windows-studio-preview)
 
-![FMB compilation pipeline: C source, lexer, parser and checks, x86-64 assembly, GNU as and ld, executable. Diagnostics explain the problem, reason and fix.](docs/illustrations/fmb-pipeline.webp)
+![FixMyBug helps beginners understand an unknown variable and preview the suggested correction.](docs/illustrations/fmb-intro.webp)
 
-*Concept illustration generated for this README; the actual implementation is detailed below.*
+*Illustration based on the real `examples/typo.c` diagnostic; not a live terminal screenshot.*
 
 ## Try it in two commands
 
@@ -67,6 +67,8 @@ Expected ending: `6! = 720`. See [Build from source](#build-from-source) for all
 Logic warnings for common beginner patterns in loops, totals, averages and comparisons are heuristics. They can be wrong, and they are advisory only.
 
 ## How the native C path works
+
+![FMB compilation pipeline: C source, lexer, parser and checks, x86-64 assembly, GNU as and ld, executable.](docs/illustrations/fmb-pipeline.webp)
 
 ```text
 C source

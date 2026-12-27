@@ -309,11 +309,13 @@ Run on x86-64 Ubuntu 22.04 with Rust 1.101.0, GCC 11.4.0, Python 3.10.12 and Ope
 
 The Ubuntu source build did not use the bundled Debian 13 binaries because its glibc is older, and CI does not exercise those prebuilt binaries either: it builds from source on Ubuntu 24.04.
 
-## Windows Studio preview
+## Windows Studio preview 0.3
 
-[Download FMB Studio for Windows](extras/FMB-Studio-Windows-Preview.zip). It includes a local browser editor with one-click Run, Check, Tokens, Stop, stdin and output, and a ChatGPT prompt preview that never sends your code automatically.
+[Download FMB Studio for Windows (0.3)](extras/FMB-Studio-Windows-Preview-0.3.zip). The companion editor provides a compact IDE workbench with file navigation, syntax highlighting, one-click Run, Check, Tokens, Stop, a docked output pane and an optional ChatGPT prompt preview. Source code and diagnostics are never uploaded automatically.
 
-On Windows, install Python 3.10+ and Debian 13 WSL, extract the archive, and double-click `Start-FMB-Studio.cmd`. The editor invokes the genuine Linux-native FMB compiler inside WSL. This is a preview, not a native Windows compiler or a signed Windows executable. The preview's 18 Linux backend checks and 12 mocked editor-logic checks passed; actual Windows/WSL and full browser rendering still need on-device testing. The archive includes exact instructions, source and test logs.
+On Windows, install Python 3.10+ and Debian 13 WSL, extract the archive, and double-click `Start-FMB-Studio.cmd`. The genuine Linux-native FMB compiler runs inside WSL. It is not a native Windows compiler or a signed Windows executable.
+
+Preview 0.3 includes the Astra-designed interface, clearer loader and missing-tool diagnostics, language/filename synchronization, safer HTTP and runtime handling, and MIT licensing. **39 Linux integration tests and mocked JavaScript editor checks passed.** Actual Windows/WSL and the latest browser layout still require on-device verification. Standard input works where the selected backend supports it; native FMB C does not support `scanf` (use GCC compatibility mode). The archive contains setup instructions, source, tests and logs.
 
 ## Repository layout
 

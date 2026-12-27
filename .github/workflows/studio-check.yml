@@ -1,0 +1,48 @@
+name: Studio preview QA
+on:
+  push:
+    paths:
+      - 'extras/FMB-Studio-Windows-Preview*.zip'
+      - '.github/workflows/studio-check.yml'
+  pull_request:
+    paths:
+      - 'extras/FMB-Studio-Windows-Preview*.zip'
+      - '.github/workflows/studio-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  studio-linux-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Unpack exact Studio distribution
+        run: |
+          unzip -t extras/FMB-Studio-Windows-Preview-0.4.zip
+          unzip -q extras/FMB-Studio-Windows-Preview-0.4.zip -d /tmp/fmb-studio-qa
+          chmod +x /tmp/fmb-studio-qa/windows-studio/engine/fmb
+      - name: Install test-only dependencies
+        working-directory: /tmp/fmb-studio-qa/windows-studio
+        run: |
+          python -m pip install -r requirements-chatgpt.txt playwright
+          python -m playwright install --with-deps chromium
+          command -v gcc g++ javac java rustc python3
+      - name: Local engine, OpenAI API and OAuth mock tests
+        working-directory: /tmp/fmb-studio-qa/windows-studio
+        run: |
+          python -m unittest -v test_studio test_ai_api test_siwc
+          node test_ui.js
+          node test_workbench.js
+      - name: Real Chromium workbench tests (AI network mocked)
+        working-directory: /tmp/fmb-studio-qa/windows-studio
+        run: python independent_browser.py --screenshots /tmp/studio-screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-browser-screenshots
+          path: /tmp/studio-screenshots
+          if-no-files-found: ignore

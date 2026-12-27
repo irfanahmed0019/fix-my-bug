@@ -18,10 +18,10 @@ pub fn show_error(module: &str, message: &str, explanation: &str, suggestion: &s
     eprintln!("  {}     : {}\n", bold("Message", 39), bold(message, 31));
     eprintln!("  {} : {explanation}\n", bold("Explanation", 39));
     eprintln!(
-        "  {}  : {}\n",
+        "  {} : {}\n",
         bold("Suggestion", 32),
         bold(
-            &suggestion.replace("\n              ", "\n\n                "),
+            &suggestion.replace("\n              ", "\n  Try        : "),
             32
         )
     );

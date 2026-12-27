@@ -33,7 +33,7 @@ chmod +x "$tmp/FMB/package.sh"
 mkdir -p "$tmp/deb/usr/share/fmb"
 cp -r lab "$tmp/deb/usr/share/fmb/"
 install -m755 src/timer.py "$bin/fmb-time"
-cp README.md C-GUIDE.md "$docs/"
+cp README.md C-GUIDE.md BENCHMARK.md timings.json bench_fast.py "$docs/"
 find examples -type f \( -name '*.c' -o -name '*.rs' -o -name '*.cpp' -o -name '*.py' -o -name '*.java' \) -exec cp --parents {} "$docs/" \;
 cp -R "$docs"/* "$tmp/FMB/"
 cat >"$tmp/deb/DEBIAN/control" <<CONTROL

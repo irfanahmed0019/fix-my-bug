@@ -27,13 +27,13 @@ done
 cp -L "$bin"/* "$tmp/FMB/"
 cp src/timer.py "$tmp/FMB/fmb-time"
 chmod +x "$tmp/FMB/fmb-time"
-cp src/*.rs src/*.py "$tmp/FMB/src/"
+cp src/*.s src/*.rs src/*.py "$tmp/FMB/src/"
 cp -R lab tests launchers Cargo.toml Cargo.lock benchmark.py compare.py results-v0.6.txt package.sh "$tmp/FMB/"
 chmod +x "$tmp/FMB/package.sh"
 mkdir -p "$tmp/deb/usr/share/fmb"
 cp -r lab "$tmp/deb/usr/share/fmb/"
 install -m755 src/timer.py "$bin/fmb-time"
-cp README.md C-GUIDE.md BENCHMARK.md timings.json bench_fast.py "$docs/"
+cp README.md race.py speed101.txt C-GUIDE.md BENCHMARK.md timings.json bench_fast.py "$docs/"
 find examples -type f \( -name '*.c' -o -name '*.rs' -o -name '*.cpp' -o -name '*.py' -o -name '*.java' \) -exec cp --parents {} "$docs/" \;
 cp -R "$docs"/* "$tmp/FMB/"
 cat >"$tmp/deb/DEBIAN/control" <<CONTROL

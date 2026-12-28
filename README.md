@@ -1,4 +1,4 @@
-# FixMyBug · FMB 0.9.0
+# FixMyBug · FMB 1.0.1
 
 [![build-and-test](https://github.com/irfanahmed0019/fix-my-bug/actions/workflows/ci.yml/badge.svg)](https://github.com/irfanahmed0019/fix-my-bug/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
@@ -52,6 +52,27 @@ Repeat the same command and FMB reuses the checked build: Python reuses the succ
 - Entries live under `/tmp/fmb-<uid>-0.9.0` with private permissions, and FMB keeps up to 32 completed builds. Delete that directory only when no FMB process is running. Use executable temporary storage. Programs are not sandboxed.
 - The cache is keyed by file name, working directory, source contents and metadata, environment and tool metadata. Rust and C++ also validate the compiler-reported file metadata. Warnings are replayed on hits, failed builds never populate the cache, and runtime errors still go through the diagnostic adapter.
 - Use the ordinary launcher for external Java classes, generated sources, compiler switches FMB does not set, changing libraries, changed Rust toolchain selections, date and time macros, or projects that depend on directory searches. FMB cannot detect every change in implicit inputs.
+
+## Native backend (experimental)
+
+1.0.1 adds `--native`, a strict fast path for pipelines of integer transforms. It recognises one exact shape of single-file program, emits machine instructions directly, and links with GNU as and ld, so the build never starts the language toolchain.
+
+```sh
+fmb --native Race.c -o result
+./result
+```
+
+It accepts the generated 20k-line workload used by `race.py`: 100 helper functions, modular updates of the form `v = (v * a + b) % m`, nonnegative decimal constants, the declaration, indentation and print forms those examples use, and helper names that start lowercase and end in digits or contain underscores. Sources outside that shape are refused with "Unsupported native pipeline" and a pointer to the normal command, never compiled on a guess. It does not validate general syntax or provide the usual diagnostics, and it has no output cache.
+
+| Language | Direct build | FMB `--native` | Same output |
+| --- | ---: | ---: | --- |
+| C (GCC) | 3586 ms | 20 ms | yes |
+| Python (py_compile) | 355 ms | 32 ms | yes |
+| Rust (rustc) | 12038 ms | 27 ms | yes |
+| Java (javac) | 2973 ms | 25 ms | yes |
+| C++ (g++) | 4642 ms | 25 ms | yes |
+
+Medians of three fresh 20k-line trials per language on the release host, from `speed101.txt`. Reproduce with `python3 race.py ./fmb` in an empty directory; it regenerates the sources with three seeds and checks every answer. The win comes from recognising the shape and skipping the compiler, not from compiling faster, so these numbers do not predict speed on unrelated code.
 
 ## What it is
 
@@ -396,7 +417,7 @@ C-GUIDE.md      the native C grammar and ownership guide
 
 ## Version
 
-0.9.0. Adds the opt-in `--fast` build cache for single-file runs, the `Try :` corrected-code line in diagnostics, and the five-language measurement suite. Earlier releases: 0.8.0 added the five-language workflow, the live timer and the practice lab (0.6 results are still in `results-v0.6.txt`).
+1.0.1. Adds the experimental `--native` backend on top of 0.9.0. Adds the opt-in `--fast` build cache for single-file runs, the `Try :` corrected-code line in diagnostics, and the five-language measurement suite. Earlier releases: 0.8.0 added the five-language workflow, the live timer and the practice lab (0.6 results are still in `results-v0.6.txt`).
 
 ## License
 

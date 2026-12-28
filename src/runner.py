@@ -1,23 +1,13 @@
 """FMB's single-file adapters. Embedded in the Rust executable at build time."""
 
-import ast
-import difflib
-import dis
-import importlib.util
 import io
-import json
 import keyword
 import marshal
 import os
 from pathlib import Path
 import re
-import shutil
-import struct
-import subprocess as sp
 import sys
-import tempfile
 import tokenize
-import zipfile
 
 tool, mode, filename, *flags = sys.argv[1:]
 language = dict(fmbp="Python", fmbj="Java", fmbr="Rust", fmbcpp="C++")[tool]
@@ -58,7 +48,7 @@ def error(title, why, fix, row=0, col=1, status=1):
         ("Explanation", why),
         ("Suggestion", styled(fix, 32)),
     ]:
-        log(f"\n  {styled(label.ljust(11), 39)} : {value}")
+        log(f"\n  {styled(label.ljust(10), 39)} : {value}")
     if 1 <= row <= len(lines):
         line = lines[row - 1]
         caret = " " * len(line[: max(0, col - 1)].expandtabs(4))
@@ -75,13 +65,15 @@ def preview(row, col, old, new):
         start = col - 1
         if line[start : start + len(old)] == old:
             return (
-                "\n                "
+                "\n  Try        : "
                 + (line[:start] + new + line[start + len(old) :]).strip()
             )
     return ""
 
 
 def explain(text, row, col, hint="", details=""):
+    import difflib
+
     msg = text.lower()
     why = "The language toolchain could not compile this file."
     tip = (
@@ -92,6 +84,17 @@ def explain(text, row, col, hint="", details=""):
     if "expected" in msg and ";" in msg:
         why = "This statement needs a semicolon."
         tip = hint or "Check the end of this statement and the previous line."
+        if (
+            not hint
+            and line.strip()
+            and not line.rstrip().endswith((";", "{", "}"))
+            and col >= len(line.rstrip())
+        ):
+            tip = (
+                "End this statement with a semicolon.\n  Try        : "
+                + line.strip()
+                + ";"
+            )
     elif (
         "cannot find symbol" in msg
         or "not declared" in msg
@@ -128,7 +131,7 @@ def explain(text, row, col, hint="", details=""):
         tip = "Rename the file to match the public class, including uppercase letters."
     elif "expected" in msg and ":" in msg and tool == "fmbp":
         why = "Python uses a colon before an indented block."
-        tip = "Try this line:\n                " + line.strip() + ":"
+        tip = "Add a colon at the end.\n  Try        : " + line.strip() + ":"
     elif "indent" in msg:
         why = "Python uses indentation to group statements."
         tip = "Indent each block consistently. Try four spaces per level."
@@ -144,12 +147,36 @@ def explain(text, row, col, hint="", details=""):
 
 
 def compile_cmd(args, rust=False):
+    import subprocess as sp
+
     env = dict(os.environ, LC_ALL="C.UTF-8")
     result = sp.run(
         args, stdout=sp.PIPE, stderr=sp.PIPE, text=True, errors="replace", env=env
     )
+    if (
+        result.returncode
+        and "TieredStopAtLevel" in result.stderr
+        and any(
+            problem in result.stderr
+            for problem in (
+                "Unrecognized",
+                "Improperly specified",
+                "Unsupported option",
+            )
+        )
+    ):
+        # Some JVMs do not support HotSpot flags.
+        plain = [
+            a
+            for a in args
+            if a not in ("-J-XX:TieredStopAtLevel=1", "-XX:TieredStopAtLevel=1")
+        ]
+        if len(plain) != len(args):
+            return compile_cmd(plain, rust)
     diagnostic = result.stderr.strip()
     if rust:
+        import json
+
         for line in diagnostic.splitlines():
             try:
                 item = json.loads(line)
@@ -399,6 +426,8 @@ def print_hints():
 
 
 def python_code():
+    import ast, difflib
+
     tree = ast.parse(original, filename)
     nodes = list(ast.walk(tree))
     print_hints()
@@ -616,6 +645,8 @@ def guarded_source():
 
 
 def java_tool(name):
+    import shutil
+
     if shutil.which(name):
         return [name]
     module = {
@@ -628,7 +659,11 @@ def java_tool(name):
 def compile_java(path, folder, artifact):
     classes = folder / "classes"
     classes.mkdir()
-    cmd = java_tool("javac") + [
+    # Reduce JIT work in the short-lived compiler JVM only.
+    driver = java_tool("javac")
+    flag = "-XX:TieredStopAtLevel=1"
+    driver.insert(1, "-J" + flag if driver[0] == "javac" else flag)
+    cmd = driver + [
         "-encoding",
         "UTF-8",
         "-proc:none",
@@ -658,6 +693,8 @@ def compile_java(path, folder, artifact):
         )
         artifact.write_text(listing)
         return
+    import zipfile
+
     with zipfile.ZipFile(artifact, "w", zipfile.ZIP_DEFLATED) as jar:
         jar.writestr(
             "META-INF/MANIFEST.MF",
@@ -672,9 +709,13 @@ def compile_file(folder, artifact):
         code = python_code()
         if mode == "listing":
             with artifact.open("w") as out:
+                import dis
+
                 dis.dis(code, file=out)
         elif mode != "check":
             # Timestamp pyc header, followed by the current interpreter's code object.
+            import importlib.util, struct
+
             stat = source.stat()
             header = importlib.util.MAGIC_NUMBER + struct.pack(
                 "<III", 0, int(stat.st_mtime) & 0xFFFFFFFF, stat.st_size & 0xFFFFFFFF
@@ -717,10 +758,13 @@ def compile_file(folder, artifact):
             ]
         if mode in ("check", "listing"):
             cmd += ["--emit=metadata" if mode == "check" else "--emit=asm"]
+        if mode == "prime":
+            cmd.append("--emit=link,dep-info=" + str(folder / "inputs.d"))
         compile_cmd(cmd, rust=True)
     else:
         cmd = [
             "g++",
+            "-pipe",
             "-std=c++17",
             "-Wall",
             "-Wextra",
@@ -753,10 +797,14 @@ def compile_file(folder, artifact):
             cmd += ["-o", str(artifact)]
             if mode == "listing":
                 cmd += ["-S"]
+        if mode == "prime":
+            cmd += ["-MD", "-MF", str(folder / "inputs.d")]
         compile_cmd(cmd)
 
 
 def runtime_diagnostic(logtext, code):
+    import difflib
+
     row = 0
     col = 1
     msg = logtext.strip().splitlines()[-1] if logtext.strip() else ""
@@ -851,6 +899,7 @@ def runtime_diagnostic(logtext, code):
 
 
 def execute(artifact):
+    import subprocess as sp
     import threading
     import signal
 
@@ -936,6 +985,11 @@ def main():
         )
     original = source.read_text(encoding="utf-8-sig")
     lines = original.splitlines()
+    if mode == "runtime":
+        runtime_diagnostic(
+            sys.stdin.buffer.read().decode(errors="replace"), int(options["--status"])
+        )
+        return int(options["--status"])
     starts = [0] + [m.end() for m in re.finditer("\n", original)]
     if tool != "fmbp":
         matches = list(scanner.finditer(original))
@@ -947,6 +1001,32 @@ def main():
     if mode == "tokens":
         show_tokens()
         return 0
+    if mode == "prime":
+        if tool == "fmbp":
+            python_code()
+            return 0
+        folder = Path(dest)
+        compile_file(folder, folder / "program")
+        hints()
+        if tool in ("fmbr", "fmbcpp"):
+            import shlex
+
+            try:
+                dep = (folder / "inputs.d").read_text().replace(chr(92) + "\n", " ")
+            except (OSError, UnicodeError):
+                return 0
+            # Only the first make rule lists dependencies. Conservatively
+            # decline reuse for paths we cannot parse reliably.
+            rule = dep.partition("\n")[0].partition(": ")[2]
+            try:
+                paths = shlex.split(rule)
+            except ValueError:
+                paths = []
+            if paths and all(Path(x).is_file() for x in paths):
+                (folder / "inputs").write_bytes(b"\0".join(map(os.fsencode, paths)))
+        return 0
+    import tempfile
+
     ext = {"fmbj": ".jar", "fmbp": ".pyc"}.get(tool, "")
     if mode == "listing":
         ext = ".dis.txt" if tool in ("fmbp", "fmbj") else ".s"

@@ -1,9 +1,11 @@
+mod large;
 mod backend;
 mod compiler;
 mod diagnostics;
 mod lexer;
 mod logic;
 mod languages;
+mod fast;
 
 use diagnostics::{show_error, source_error};
 use std::{env, fs, path::Path, process::ExitCode};
@@ -29,6 +31,7 @@ struct Options
     safe: bool,
     gcc: bool,
     audit: bool,
+    fast: bool,
     count: Option<i32>,
     pass_mark: Option<i32>,
     mode: Mode,
@@ -46,6 +49,7 @@ pub fn entry() -> ExitCode
 
 fn start() -> Result<u8, ()>
 {
+    if env::args().nth(1).as_deref()==Some("--native") { let a:Vec<_>=env::args().collect(); if a.len()!=5 || a[3]!="-o" { eprintln!("Try : fmb --native file.c -o app"); return Err(()) } languages::select(&a[2])?; return large::build(&a[2],&a[4]); }
     if env::args().any(|arg|arg=="--time")
     {
         use std::os::unix::process::CommandExt;
@@ -79,6 +83,21 @@ fn start() -> Result<u8, ()>
     let file = &options.file;
     let command=languages::select(file)?;
     check_file(file)?;
+    if options.fast {
+        if command == "fmbc" || options.mode != Mode::Run || options.output.is_some()
+            || options.safe || options.audit || options.timeout.is_some() || options.explicit_limit
+            || options.count.is_some() || options.pass_mark.is_some() || options.gcc {
+            return Err(show_error("Options","Use --fast with a plain non-C run",
+                "Special checks, guards, timers and saved builds use the full driver.",
+                "Remove --fast or use fmb --fast demo.py."));
+        }
+        if let Some(result) = fast::run(command, file) { return result; }
+    }
+    if command == "fmbp" && options.mode == Mode::Run && options.output.is_none()
+        && !options.safe && !options.audit && !options.gcc && options.timeout.is_none()
+        && !options.explicit_limit && options.count.is_none() && options.pass_mark.is_none() {
+        return fast::python(file);
+    }
     if command != "fmbc" { return languages::dispatch(command,&options); }
     check_extension(file)?;
     let source = read_source_file(file)?;
@@ -169,6 +188,7 @@ fn get_file() -> Result<Options, ()>
     let mut safe = false;
     let mut gcc = false;
     let mut audit = false;
+    let mut fast = false;
     let mut count = None;
     let mut pass_mark = None;
     let mut timeout=None;
@@ -181,6 +201,7 @@ fn get_file() -> Result<Options, ()>
             "--safe" => safe = true,
             "--gcc" => gcc = true,
             "--audit" => audit = true,
+            "--fast" => fast = true,
             "--count" | "--pass-mark" =>
             {
                 let n = args
@@ -306,7 +327,7 @@ fn get_file() -> Result<Options, ()>
         explicit_limit:limit_set,timeout,
         safe,
         gcc,
-        audit,
+        audit, fast,
         count,
         pass_mark,
         limit,

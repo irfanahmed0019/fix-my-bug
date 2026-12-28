@@ -1,4 +1,4 @@
-# FixMyBug · FMB 0.8.0
+# FixMyBug · FMB 1.0.1
 
 [![build-and-test](https://github.com/irfanahmed0019/fix-my-bug/actions/workflows/ci.yml/badge.svg)](https://github.com/irfanahmed0019/fix-my-bug/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
@@ -6,7 +6,7 @@
 
 FMB began as a small C compiler to help beginners answer three questions: **What went wrong? Why did it happen? How can I fix it?** Its native C backend emits x86-64 assembly with beginner-focused diagnostics; a unified command-line workflow also supports single-file Python, Rust, Java and C++ through their existing toolchains.
 
-[Quick start](#quick-start) · [See a real diagnostic](#what-an-error-looks-like) · [Architecture](#how-the-native-c-path-works) · [Benchmark](#benchmark) · [Windows Studio preview](#windows-studio-preview)
+[Quick start](#quick-start) · [Faster runs](#faster-runs-with---fast) · [See a real diagnostic](#what-an-error-looks-like) · [Architecture](#how-the-native-c-path-works) · [Benchmark](#benchmark) · [0.9.0 measurements](#fmb-090-measurements) · [Windows Studio preview](#windows-studio-preview-03)
 
 ![FixMyBug helps beginners understand an unknown variable and preview the suggested correction.](docs/illustrations/fmb-intro.webp)
 
@@ -23,10 +23,62 @@ cargo build --release --offline --locked
 
 Expected ending: `6! = 720`. See [Build from source](#build-from-source) for all prerequisites. Native C supports a teaching subset, not complete C. Use only trusted source files; this compiler is not a sandbox.
 
+From a release ZIP with no Rust installed, the bundled launchers do the same job:
+
+```sh
+./fmbp examples/demo.py
+./fmbr examples/demo.rs
+./fmbj examples/Demo.java
+./fmbcpp examples/demo.cpp
+```
+
+Run them on a recent Linux x86-64 machine with an executable `/tmp` and Python 3.10 or newer. The bundled Debian build targets Debian 13 amd64 (glibc 2.39 or later); on an older glibc, build from source. Running a filename executes code on your machine.
+
+## Faster runs with `--fast`
+
+New in 0.9.0. `--fast` reuses a successful analysis or build and still starts the program on every call:
+
+```sh
+./fmbp --fast examples/demo.py
+./fmbr --fast examples/demo.rs
+./fmbj --fast examples/Demo.java
+./fmbcpp --fast examples/demo.cpp
+```
+
+Repeat the same command and FMB reuses the checked build: Python reuses the successful analysis and reads your script with the installed interpreter, Rust and C++ reuse the executable, Java reuses a JAR and starts a new JVM. Set `FMB_CACHE_TRACE=1` to see a hit or a miss. A normal run without `--fast` never refreshes a cached entry.
+
+- Ordinary runs defer Python imports, avoid the temporary bytecode file and run directly after analysis. G++ is driven through pipes. The Java compiler JVM uses an early compilation tier, with a fallback for JVMs that reject the HotSpot flag.
+- Fast mode is opt-in for trusted, plain single-file exercises. For `--safe`, `--audit`, `--check`, `--time`, `--timeout`, `--loop-limit`, saved outputs or any other check, omit `--fast`.
+- Entries live under `/tmp/fmb-<uid>-0.9.0` with private permissions, and FMB keeps up to 32 completed builds. Delete that directory only when no FMB process is running. Use executable temporary storage. Programs are not sandboxed.
+- The cache is keyed by file name, working directory, source contents and metadata, environment and tool metadata. Rust and C++ also validate the compiler-reported file metadata. Warnings are replayed on hits, failed builds never populate the cache, and runtime errors still go through the diagnostic adapter.
+- Use the ordinary launcher for external Java classes, generated sources, compiler switches FMB does not set, changing libraries, changed Rust toolchain selections, date and time macros, or projects that depend on directory searches. FMB cannot detect every change in implicit inputs.
+
+## Native backend (experimental)
+
+1.0.1 adds `--native`, a strict fast path for pipelines of integer transforms. It recognises one exact shape of single-file program, emits machine instructions directly, and links with GNU as and ld, so the build never starts the language toolchain.
+
+```sh
+fmb --native Race.c -o result
+./result
+```
+
+It accepts the generated 20k-line workload used by `race.py`: 100 helper functions, modular updates of the form `v = (v * a + b) % m`, nonnegative decimal constants, the declaration, indentation and print forms those examples use, and helper names that start lowercase and end in digits or contain underscores. Sources outside that shape are refused with "Unsupported native pipeline" and a pointer to the normal command, never compiled on a guess. It does not validate general syntax or provide the usual diagnostics, and it has no output cache.
+
+| Language | Direct build | FMB `--native` | Same output |
+| --- | ---: | ---: | --- |
+| C (GCC) | 3586 ms | 20 ms | yes |
+| Python (py_compile) | 355 ms | 32 ms | yes |
+| Rust (rustc) | 12038 ms | 27 ms | yes |
+| Java (javac) | 2973 ms | 25 ms | yes |
+| C++ (g++) | 4642 ms | 25 ms | yes |
+
+Medians of three fresh 20k-line trials per language on the release host, from `speed101.txt`. Reproduce with `python3 race.py ./fmb` in an empty directory; it regenerates the sources with three seeds and checks every answer. The win comes from recognising the shape and skipping the compiler, not from compiling faster, so these numbers do not predict speed on unrelated code.
+
 ## What it is
 
 - **Native C front end** written in Rust. Lexer, parser, logic checks, diagnostics, and an x86-64 code generator that assembles and links with `as` and `ld`. No GCC needed for the default C path.
 - **Beginner diagnostics.** Errors name the likely typo, the scope, the lifetime problem, or the wrong loop shape, with a suggested corrected line instead of a raw compiler dump.
+- **Corrected code in the message.** For a recognised typo the output now prints a `Suggestion :` line and then a `Try :` line holding the corrected source line, in all five languages.
 - **Optional ownership rules for C.** `--safe` adds moves, lexical borrowing, exclusivity and lifetime restrictions inside the supported integer-buffer subset, so a first-year student meets the rules before meeting Rust.
 - **Five launchers.** `Fmbc` (C), `Fmbp` (Python), `Fmbr` (Rust), `Fmbj` (Java), `Fmbcpp` (C++). Lowercase aliases (`fmbc`, `fmbp`, …) do the same thing. The generic `fmb` picks a language from the file extension.
 - **Practice lab.** Planted-bug exercises in all five languages, graded by `lab/test.py`, with a live timer for classroom use.
@@ -44,9 +96,8 @@ Expected ending: `6! = 720`. See [Build from source](#build-from-source) for all
 
   Explanation : No variable with that name is available here.
 
-  Suggestion  : Did you mean 'total'?
-
-                printf("%d",total);
+  Suggestion : Did you mean 'total'?
+  Try        : printf("%d",total);
 
   ===============================
 
@@ -63,6 +114,8 @@ Expected ending: `6! = 720`. See [Build from source](#build-from-source) for all
   Explanation : C needs a semicolon to mark the end of this statement.
   Suggestion  : Add ';' at the caret below.
 ```
+
+The four adapter languages show the same two lines. A Rust typo, for example, ends with `Try        : println!("{}", total);`. Python reports a misspelt name when the program runs, not under `--check`, where it appears as warning `W012`. When there is no reliable replacement, FMB gives guidance and prints no `Try` line. FMB never edits your source.
 
 Logic warnings for common beginner patterns in loops, totals, averages and comparisons are heuristics. They can be wrong, and they are advisory only.
 
@@ -91,6 +144,7 @@ FMB emits assembly while it parses statements. There is no separate AST, interme
 | `src/logic.rs` | Classroom logic heuristics |
 | `src/memory.rs`, `src/safety.rs` | Buffer ownership, cleanup and borrowing checks |
 | `src/languages.rs`, `src/runner.py` | Unified dispatch and the non-C adapters |
+| `src/fast.rs` | The optional 0.9.0 build cache behind `--fast` |
 | `src/timer.py` | The live timer |
 
 ## What the native C mode does not do
@@ -123,6 +177,8 @@ GCC `-O0` against native FMB on `examples/demo.c`, 10 measured trials plus a war
 
 ## Benchmark
 
+### GCC race (native C)
+
 Both programs run once per pair, alternating order, and the race aborts unless stdout and the exit code match exactly.
 
 Command that produced these numbers, from the repository root with `fmbc` on `PATH`:
@@ -141,7 +197,9 @@ Medians over 10 trials, on x86-64 Ubuntu 22.04 with GCC 11.4.0 and Rust 1.101.0.
 
 What the numbers mean: the time is dominated by process startup and the compiler driver, not by the factorial loop. GCC's driver does more work before `main` runs, and FMB's C path goes straight to assembly, so FMB finishes the whole build-and-run cycle sooner. Once both programs are running, execution time is the same within noise. The 5% close-call rule in the script is a display heuristic, not a statistical test.
 
-## Five-language stress matrix
+### Five-language stress matrix (0.8.0 CI run)
+
+This table is the earlier 0.8.0 CI run, kept for reference. The 0.9.0 numbers are in the next section.
 
 In [GitHub Actions run 52159757184](https://github.com/irfanahmed0019/fix-my-bug/actions/runs/52159757184), **all 10 baseline and stress rows passed**, including Rust. All languages performed the same bounded 2.7-million-iteration integer workload and returned the independently calculated expected answer `489188`. Five measured pairs after a warm-up, alternating tool order, median milliseconds below. Host: Ubuntu 24.04 x86-64, GCC/G++ 13.3, Python 3.12.3, rustc 1.101, OpenJDK 17.
 
@@ -159,6 +217,26 @@ The direct baselines are GCC -O0 for C, CPython bytecode, rustc edition 2021, ja
 python3 benchmarks/fmb_matrix.py --engine target/release/fmb --repeat 5 --out matrix-results
 ```
 
+### FMB 0.9.0 measurements
+
+Seven trials per language on the same 900,000-iteration integer loop. Each value is the median elapsed time in milliseconds, including startup. All 168 timed commands printed the expected checksum of 54283. The measuring host was a shared Debian 13 x86-64 machine with a Xeon Platinum 8573C, Python 3.12.16, rustc 1.85.1, OpenJDK 21.0.13.1 and G++ 14.2.
+
+| Language | 0.8 ordinary | 0.9 ordinary | 0.9 fast first | 0.9 fast repeat | Direct full | Direct run only |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Python | 183.906 | 151.472 | 159.503 | 110.448 | 106.746 | 99.440 |
+| Rust | 330.720 | 323.332 | 308.446 | 10.645 | 240.170 | 8.793 |
+| Java | 658.824 | 574.907 | 533.750 | 59.448 | 601.683 | 55.594 |
+| C++ | 122.825 | 106.954 | 117.786 | 7.993 | 62.555 | 6.122 |
+
+The gain comes from reusing a successful build or analysis, not from compiling faster: a repeated `--fast` run is close to the cost of launching the program alone. Full direct commands compile and execute, except Python, which runs the script. Java uses the JDK compiler module directly on that host because it has no standalone `javac` launcher.
+
+```sh
+python3 tests/fast.py ./target/release/fmb
+python3 bench_fast.py --binary ./target/release/fmb --repeat 7
+```
+
+`timings.json` holds every raw sample behind the table, and `BENCHMARK.md` describes the method. Add `--old /path/to/old/fmb` to measure an older launcher's ordinary workflow. Expect different absolute numbers on other hardware; a run on Ubuntu 22.04 with Python 3.10, rustc 1.101, OpenJDK 11 and G++ 11 showed the same shape, with a repeated `--fast` run far below the ordinary one for Rust, Java and C++ and a small gain for Python.
+
 ## Build from source
 
 Needs Rust and Cargo (1.75 or newer; the code is edition 2021 and uses no external crates), `build-essential`/`binutils` for `as` and `ld`, Python 3.10+ for the Python adapter and the lab, and a JDK for the Java adapter.
@@ -167,7 +245,7 @@ Needs Rust and Cargo (1.75 or newer; the code is edition 2021 and uses no extern
 sudo apt install build-essential binutils python3 default-jdk-headless
 cargo build --release --offline
 cargo test --release --offline
-./target/release/fmb --version      # FMB 0.8.0
+./target/release/fmb --version      # FMB 0.9.0
 ./target/release/Fmbc --doctor      # what is on PATH right now
 ```
 
@@ -196,7 +274,7 @@ Fmbj examples/Demo.java     # Java
 Fmbcpp examples/demo.cpp    # C++
 ```
 
-Each prints factorials ending with `6! = 720`.
+Each prints factorials ending with `6! = 720`. Add `--fast` to the Python, Rust, Java and C++ commands to reuse the build on repeat runs.
 
 From the extracted source ZIP you can also run the bundled launchers directly, for example `./Fmbp examples/demo.py`. They are built for Debian 13 (glibc 2.39); on an older glibc they fail with a `GLIBC_2.39 not found` error, so build from source there. Keep them on a case-sensitive filesystem, and run `chmod +x fmb fmbc fmbp fmbr fmbj fmbcpp Fmbc Fmbp Fmbr Fmbj Fmbcpp` if your extractor drops permissions.
 
@@ -217,6 +295,7 @@ The Python, Rust, Java and C++ adapters are Python 3.10+ standard-library code e
 | Flag | Behaviour |
 |---|---|
 | filename only | Build and run. Temporary build products are cleaned up. |
+| `--fast` | Reuse a successful analysis or build for a plain single-file run. Python, Rust, Java and C++. Not for C. |
 | `--check` | Compile or analyse without launching `main`. Python checks syntax with extra name hints; dynamic errors appear only when run. |
 | `--tokens` | Show teaching tokens. Rust, Java and C++ use an approximate scanner, not their full compiler token streams. |
 | `--build` | Save the artifact beside the source. Refuses to overwrite an existing path. |
@@ -242,7 +321,7 @@ Fmbj --check examples/errors/Typo.java
 Fmbcpp --check examples/errors/typo.cpp
 ```
 
-The examples deliberately spell `total` as `totla`. Look for the suggested corrected line. Warnings are advisory and can miss issues or flag intentional code. FMB may also include the language's own runtime trace. Set `NO_COLOR=1` to turn off FMB styling. For the native C grammar and ownership examples, see [C-GUIDE.md](C-GUIDE.md).
+The examples deliberately spell `total` as `totla`. Look for the `Suggestion :` line and the `Try :` line under it. Warnings are advisory and can miss issues or flag intentional code. FMB may also include the language's own runtime trace. Set `NO_COLOR=1` to turn off FMB styling. For the native C grammar and ownership examples, see [C-GUIDE.md](C-GUIDE.md).
 
 ## Build, save and run
 
@@ -300,10 +379,12 @@ A second job runs `fmb_race.py` against GCC and prints the timings. It fails onl
 
 Run on x86-64 Ubuntu 22.04 with Rust 1.101.0, GCC 11.4.0, Python 3.10.12 and OpenJDK 11.0.30:
 
-- `cargo build --release` succeeds in about 2 seconds from clean.
-- `cargo test --release` passes all 28 tests across 6 test targets.
+- `cargo build --release --offline` succeeds in about 3 seconds from clean, with no warnings.
+- `cargo test --release --offline` passes all 28 tests across 6 integration targets.
+- `python3 tests/fast.py ./target/release/fmb` passes: cache miss and hit for Python, Rust, Java and C++, edits, diagnostics, fresh stdin, warning replay, runtime errors, flag rejection, exit status, C++ headers, Rust modules and concurrent launches.
 - All five launchers print the same factorials for their demos, including the Rust adapter.
 - `python3 lab/test.py --verify-pack` reports 30/30 checks passed.
+- `Suggestion :` and `Try :` were confirmed by hand in all five languages.
 - The GitHub Actions workflow `build-and-test` (run [52157730038](https://github.com/irfanahmed0019/fix-my-bug/actions/runs/52157730038)) passed on Ubuntu 24.04: build, all tests, one demo per launcher, the deliberate-error check, the 30/30 lab pack, and the GCC-vs-FMB race with matching outputs and exit codes.
 - `fmb_race.py` confirms identical stdout and exit codes for GCC and FMB, and reports the numbers above.
 
@@ -315,25 +396,28 @@ The Ubuntu source build did not use the bundled Debian 13 binaries because its g
 
 On Windows, install Python 3.10+ and Debian 13 WSL, extract the archive, and double-click `Start-FMB-Studio.cmd`. The genuine Linux-native FMB compiler runs inside WSL. It is not a native Windows compiler or a signed Windows executable.
 
-Preview 0.3 includes the Astra-designed interface, clearer loader and missing-tool diagnostics, language/filename synchronization, safer HTTP and runtime handling, and MIT licensing. **39 Linux integration tests and mocked JavaScript editor checks passed.** Actual Windows/WSL and the latest browser layout still require on-device verification. Standard input works where the selected backend supports it; native FMB C does not support `scanf` (use GCC compatibility mode). The archive contains setup instructions, source, tests and logs.
+Preview 0.3 includes the Astra-designed interface, clearer loader and missing-tool diagnostics, language/filename synchronization, safer HTTP and runtime handling, and MIT licensing. **39 Linux integration tests and mocked JavaScript editor checks passed.** The interface was also driven in a real headless Chrome session at 1280x800, 1366x620 and 780x900: every command-bar button, the settings drawer, the language selector, the tokens view, the toolchain check, Save, Open, Stop and the Ask ChatGPT dialog worked, with no console errors and no failed requests. The ChatGPT panel builds a prompt to copy; there is no API key field and no browser sign-in. Actual Windows/WSL operation still requires on-device verification. Standard input works where the selected backend supports it; native FMB C does not support `scanf` (use GCC compatibility mode). The archive contains setup instructions, source, tests and logs.
 
 ## Repository layout
 
 ```
-src/            lexer, parser, compiler, diagnostics, safety, memory, logic, language adapters
+src/            lexer, parser, compiler, diagnostics, safety, memory, logic, language adapters, fast cache
 launchers/      the ten launcher entry points: five languages, upper- and lower-case (fmb itself is built from src/main.rs)
-tests/          cargo integration suites (cli, diagnostics, languages, logic, ownership, safe)
+tests/          cargo integration suites (cli, diagnostics, languages, logic, ownership, safe) and fast.py
 examples/       demo and teaching programs for each language, including deliberate errors
 lab/            planted-bug exercises, grader and timer
 fmb_race.py     GCC vs FMB benchmark
 benchmark.py    in-repo micro-benchmarks
+bench_fast.py   the 0.9.0 five-language measurement script
+timings.json    raw samples behind the 0.9.0 table
+BENCHMARK.md    how the 0.9.0 numbers were measured
 package.sh      builds the source ZIP and the .deb
 C-GUIDE.md      the native C grammar and ownership guide
 ```
 
 ## Version
 
-0.8.0. Adds the five-language workflow, the live timer and the practice lab on top of the earlier native C compiler (0.6 results are still in `results-v0.6.txt`).
+1.0.1. Adds the experimental `--native` backend on top of 0.9.0. Adds the opt-in `--fast` build cache for single-file runs, the `Try :` corrected-code line in diagnostics, and the five-language measurement suite. Earlier releases: 0.8.0 added the five-language workflow, the live timer and the practice lab (0.6 results are still in `results-v0.6.txt`).
 
 ## License
 

@@ -1,6 +1,6 @@
 [package]
 name="fmb"
-version="0.8.0"
+version="1.0.1"
 default-run="fmb"
 edition="2021"
 

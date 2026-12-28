@@ -1,3 +1,4 @@
+mod large;
 mod backend;
 mod compiler;
 mod diagnostics;
@@ -48,6 +49,7 @@ pub fn entry() -> ExitCode
 
 fn start() -> Result<u8, ()>
 {
+    if env::args().nth(1).as_deref()==Some("--native") { let a:Vec<_>=env::args().collect(); if a.len()!=5 || a[3]!="-o" { eprintln!("Try : fmb --native file.c -o app"); return Err(()) } languages::select(&a[2])?; return large::build(&a[2],&a[4]); }
     if env::args().any(|arg|arg=="--time")
     {
         use std::os::unix::process::CommandExt;
